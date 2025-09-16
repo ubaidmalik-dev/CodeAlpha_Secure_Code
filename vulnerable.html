@@ -1,0 +1,61 @@
+node -v<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Notes App (Vulnerable)</title>
+  <!-- loads a lib from CDN without integrity -->
+  <script src="https://cdn.example.com/lib.js"></script>
+  <style>body{font-family:Arial}</style>
+</head>
+<body>
+  <h1>My Notes</h1>
+
+  <div id="login">
+    <input id="username" placeholder="username">
+    <input id="password" placeholder="password" type="password">
+    <button id="btn-login">Login</button>
+  </div>
+
+  <div id="app" style="display:none">
+    <input id="note-input" placeholder="Write note...">
+    <button id="add-note">Add</button>
+    <div id="notes"></div>
+  </div>
+
+  <script>
+    // BAD: storing password / token in localStorage
+    document.getElementById('btn-login').addEventListener('click', function(){
+      const u = document.getElementById('username').value;
+      const p = document.getElementById('password').value;
+      if(u && p) {
+        // Simulate authentication and store token
+        localStorage.setItem('token', 'fake-token-for-'+u);
+        localStorage.setItem('username', u);
+        document.getElementById('login').style.display='none';
+        document.getElementById('app').style.display='block';
+        loadNotes();
+      }
+    });
+
+    document.getElementById('add-note').addEventListener('click', function(){
+      const note = document.getElementById('note-input').value;
+      let notes = JSON.parse(localStorage.getItem('notes') || '[]');
+      notes.push({text: note});
+      localStorage.setItem('notes', JSON.stringify(notes));
+      renderNotes();
+    });
+
+    // BAD: using innerHTML with unsanitized user content -> DOM XSS
+    function renderNotes() {
+      const notes = JSON.parse(localStorage.getItem('notes') || '[]');
+      const container = document.getElementById('notes');
+      container.innerHTML = '';
+      notes.forEach(n => {
+        container.innerHTML += '<div class="note">'+ n.text +'</div>';
+      });
+    }
+
+    function loadNotes(){ renderNotes(); }
+  </script>
+</body>
+</html>

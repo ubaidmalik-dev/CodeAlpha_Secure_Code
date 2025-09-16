@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Notes App (Hardened)</title>
+
+  <!-- Content Security Policy: best set via HTTP header on a server.
+       This meta tag is included for local/testing purposes. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://trusted.cdn.com; object-src 'none'; base-uri 'self';">
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    .note { padding: .5rem; border: 1px solid #ddd; margin-bottom: .5rem; border-radius: 6px; background:#fafafa; }
+    input, button { padding: .5rem; font-size: 1rem; }
+    #app { margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <h1>My Notes (Hardened)</h1>
+
+  <div id="login" aria-live="polite">
+    <label>
+      Username
+      <input id="username" placeholder="username" autocomplete="username">
+    </label>
+    <label style="margin-left:1rem">
+      Password
+      <input id="password" placeholder="password" type="password" autocomplete="current-password">
+    </label>
+    <button id="btn-login">Login</button>
+  </div>
+
+  <div id="app" style="display:none" aria-live="polite">
+    <div style="margin-top:1rem">
+      <label>
+        New note
+        <input id="note-input" placeholder="Write note..." maxlength="1000" style="width:70%">
+      </label>
+      <button id="add-note">Add</button>
+    </div>
+    <div id="notes" role="list" style="margin-top:1rem"></div>
+  </div>
+
+  <script>
+    // IMPORTANT: This demo uses sessionStorage for demo purposes only.
+    // In production, authentication must be handled server-side and sensitive tokens set as HttpOnly Secure cookies.
+    document.getElementById('btn-login').addEventListener('click', function(){
+      const u = document.getElementById('username').value.trim();
+      const p = document.getElementById('password').value;
+      if(!u || !p){ alert('Provide credentials'); return; }
+
+      // Simulated success: in real app call server (HTTPS) and rely on server-set cookies.
+      const success = true;
+      if(success) {
+        sessionStorage.setItem('username', u); // temporary session-scoped state only
+        document.getElementById('login').style.display='none';
+        document.getElementById('app').style.display='block';
+        loadNotes();
+      }
+    });
+
+    document.getElementById('add-note').addEventListener('click', function(){
+      const note = document.getElementById('note-input').value;
+      const clean = sanitizeInput(note, 1000);
+      let notes = JSON.parse(sessionStorage.getItem('notes') || '[]');
+      notes.push({text: clean});
+      sessionStorage.setItem('notes', JSON.stringify(notes));
+      document.getElementById('note-input').value = '';
+      renderNotes();
+    });
+
+    // Use safe DOM APIs; never set innerHTML with user content.
+    function renderNotes() {
+      const notes = JSON.parse(sessionStorage.getItem('notes') || '[]');
+      const container = document.getElementById('notes');
+      // remove children safely
+      while (container.firstChild) container.removeChild(container.firstChild);
+      notes.forEach((n, i) => {
+        const d = document.createElement('div');
+        d.className = 'note';
+        d.setAttribute('role','listitem');
+        // safe assignment to avoid XSS
+        d.textContent = n.text;
+        container.appendChild(d);
+      });
+    }
+
+    function sanitizeInput(s, maxLen) {
+      if(typeof s !== 'string') return '';
+      // strip control chars
+      let out = s.replace(/[\u0000-\u001F\u007F]/g, '');
+      if(out.length > maxLen) out = out.slice(0, maxLen);
+      return out;
+    }
+
+    function loadNotes(){ renderNotes(); }
+
+    // For testing: pre-populate an example note if none exists
+    if(!sessionStorage.getItem('notes')) {
+      sessionStorage.setItem('notes', JSON.stringify([{text: 'Welcome — this app uses textContent to avoid XSS.'}]));
+    }
+  </script>
+</body>
+</html>
